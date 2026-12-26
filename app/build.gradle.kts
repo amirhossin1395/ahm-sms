@@ -17,6 +17,31 @@ android {
         versionName = "0.2.0"
     }
 
+    signingConfigs {
+        create("release") {
+            val storePath = providers.gradleProperty("AHM_RELEASE_STORE_FILE")
+                .orElse(providers.environmentVariable("AHM_RELEASE_STORE_FILE"))
+            val storePass = providers.gradleProperty("AHM_RELEASE_STORE_PASSWORD")
+                .orElse(providers.environmentVariable("AHM_RELEASE_STORE_PASSWORD"))
+            val alias = providers.gradleProperty("AHM_RELEASE_KEY_ALIAS")
+                .orElse(providers.environmentVariable("AHM_RELEASE_KEY_ALIAS"))
+            val keyPass = providers.gradleProperty("AHM_RELEASE_KEY_PASSWORD")
+                .orElse(providers.environmentVariable("AHM_RELEASE_KEY_PASSWORD"))
+
+            storeFile = storePath.orNull?.let { file(it) }
+            storePassword = storePass.orNull
+            keyAlias = alias.orNull
+            keyPassword = keyPass.orNull
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures { compose = true }
 
     compileOptions {
