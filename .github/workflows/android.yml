@@ -77,7 +77,7 @@ jobs:
           chmod 600 app/release-keystore.jks
       - name: Run release unit tests and build signed APK
         env:
-          AHM_RELEASE_STORE_FILE: app/release-keystore.jks
+          AHM_RELEASE_STORE_FILE: release-keystore.jks
           AHM_RELEASE_STORE_PASSWORD: ${{ secrets.AHM_KEYSTORE_PASSWORD }}
           AHM_RELEASE_KEY_ALIAS: ${{ secrets.AHM_KEY_ALIAS }}
           AHM_RELEASE_KEY_PASSWORD: ${{ secrets.AHM_KEY_PASSWORD }}
