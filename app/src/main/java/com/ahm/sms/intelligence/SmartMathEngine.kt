@@ -7,7 +7,7 @@ import kotlin.math.round
 object SmartMathEngine {
     fun solveFromText(text: String): MathSuggestion? {
         val normalized = text.replace('×', '*').replace('÷', '/').replace('−', '-').replace('＝', '=')
-        val match = Regex("(?<![\\w.])([0-9+*/^().\\s-]+)=\\s*\\?$|(?<![\\w.])([0-9+*/^().\\s-]+)\\s*\\?$").find(normalized) ?: return null
+        val match = Regex("(?<![\\w.])([0-9+*/^().\\s-]+)=\\s*\\??$|(?<![\\w.])([0-9+*/^().\\s-]+)\\s*\\?$").find(normalized) ?: return null
         val expression = (match.groups[1]?.value ?: match.groups[2]?.value ?: return null).trim()
         if (expression.isEmpty() || expression.length > 120) return null
         return try {
