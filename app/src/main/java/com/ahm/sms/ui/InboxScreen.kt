@@ -1,6 +1,7 @@
 package com.ahm.sms.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -27,88 +29,73 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private data class DemoConversation(
-    val name: String,
-    val message: String,
-    val time: String,
-    val unread: Int = 0,
-    val initials: String
-)
-
-private val demoConversations = listOf(
-    DemoConversation("پیام‌های شخصی", "به ahm sms خوش آمدید", "اکنون", 1, "ا"),
-    DemoConversation("پشتیبانی", "این یک پیش‌نمایش از صندوق پیام‌هاست", "دیروز", 0, "پ"),
-    DemoConversation("اطلاع‌رسانی", "گفت‌وگوهای واقعی هنوز متصل نشده‌اند", "سه‌شنبه", 0, "ا")
-)
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ahm.sms.data.local.SmsMessageDao
+import com.ahm.sms.data.local.SmsMessageEntity
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
-fun InboxScreen() {
-    var search by remember { mutableStateOf("") }
-    val conversations = demoConversations.filter {
-        it.name.contains(search, ignoreCase = true) ||
-            it.message.contains(search, ignoreCase = true)
-    }
+fun InboxScreen(dao: SmsMessageDao) {
+    var search by rememberSaveable { mutableStateOf("") }
+    val messages by (if (search.isBlank()) dao.observeInbox() else dao.search(search))
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val conversations = messages.groupBy { it.threadAddress }
+        .mapNotNull { (_, thread) -> thread.maxByOrNull { it.dateMillis } }
+        .sortedByDescending { it.dateMillis }
 
     Scaffold(
-        containerColor = Color(0xFFF6F7FB),
+        containerColor = Color(0xFFF4F6FC),
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { /* TODO: implement new conversation flow */ },
-                containerColor = Color(0xFF2457D6),
-                contentColor = Color.White
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "گفت‌وگوی جدید")
-            }
+                onClick = { /* Composer screen will be added next. */ },
+                containerColor = Color(0xFF315CE8),
+                contentColor = Color.White,
+                shape = RoundedCornerShape(20.dp)
+            ) { Icon(Icons.Default.Add, contentDescription = "پیام جدید") }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 20.dp)
-        ) {
-            Spacer(Modifier.size(22.dp))
-            Text(
-                text = "ahm sms",
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF17233D)
-            )
-            Text(
-                text = "پیام‌ها، مرتب و در دسترس",
-                color = Color(0xFF69758C),
-                fontSize = 14.sp,
-                modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
-            )
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+            Spacer(Modifier.size(24.dp))
+            Text("ahm sms", fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF15213A))
+            Text("همه گفتگوها، یک‌جا و مرتب", color = Color(0xFF74809A), fontSize = 14.sp,
+                modifier = Modifier.padding(top = 3.dp, bottom = 18.dp))
             OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
+                value = search, onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("جست‌وجوی پیام‌ها") },
+                placeholder = { Text("جست‌وجو در پیام‌ها و شماره‌ها") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp)
+                singleLine = true, shape = RoundedCornerShape(18.dp)
             )
-            Text(
-                text = "صندوق ورودی",
-                fontSize = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF17233D),
-                modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
-            )
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(conversations) { conversation ->
-                    ConversationRow(conversation)
+            Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("صندوق پیام‌ها", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15213A))
+                Spacer(Modifier.weight(1f))
+                Text("${conversations.size} گفتگو", color = Color(0xFF74809A), fontSize = 12.sp)
+            }
+            if (conversations.isEmpty()) {
+                Surface(Modifier.fillMaxWidth().padding(top = 24.dp), shape = RoundedCornerShape(24.dp), color = Color.White) {
+                    Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(66.dp).background(Color(0xFFEAF0FF), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Archive, contentDescription = null, tint = Color(0xFF315CE8))
+                        }
+                        Text(if (search.isBlank()) "هنوز پیامی اینجا نیست" else "پیامی پیدا نشد",
+                            modifier = Modifier.padding(top = 16.dp), fontWeight = FontWeight.Bold, color = Color(0xFF15213A))
+                        Text(if (search.isBlank()) "بعد از دریافت پیامک، گفتگوها در این بخش نمایش داده می‌شوند." else "عبارت دیگری را جست‌وجو کن.",
+                            modifier = Modifier.padding(top = 6.dp), color = Color(0xFF74809A), fontSize = 13.sp)
+                    }
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(conversations, key = { it.id }) { message -> ConversationRow(message) }
                 }
             }
         }
@@ -116,54 +103,19 @@ fun InboxScreen() {
 }
 
 @Composable
-private fun ConversationRow(item: DemoConversation) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
-        shape = RoundedCornerShape(20.dp),
-        shadowElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .background(Color(0xFFE9EEFF), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = item.initials,
-                    color = Color(0xFF2457D6),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp
-                )
+private fun ConversationRow(message: SmsMessageEntity) {
+    Surface(Modifier.fillMaxWidth().clickable { }, color = Color.White,
+        shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(50.dp).background(Color(0xFFE9EEFF), CircleShape), contentAlignment = Alignment.Center) {
+                Text(message.address.takeLast(1).ifBlank { "؟" }, color = Color(0xFF315CE8), fontWeight = FontWeight.Bold, fontSize = 19.sp)
             }
             Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.name, fontWeight = FontWeight.SemiBold, color = Color(0xFF17233D))
-                Text(
-                    item.message,
-                    color = Color(0xFF758097),
-                    fontSize = 13.sp,
-                    maxLines = 1
-                )
+            Column(Modifier.weight(1f)) {
+                Text(message.address, fontWeight = FontWeight.SemiBold, color = Color(0xFF17233D))
+                Text(message.body, color = Color(0xFF758097), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(item.time, color = Color(0xFF8993A7), fontSize = 11.sp)
-                if (item.unread > 0) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 7.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF2457D6))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                    ) {
-                        Text(item.unread.toString(), color = Color.White, fontSize = 11.sp)
-                    }
-                }
-            }
+            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.dateMillis)), color = Color(0xFF8993A7), fontSize = 11.sp)
         }
     }
 }
