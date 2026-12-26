@@ -28,10 +28,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -41,12 +44,31 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahm.sms.data.local.SmsMessageDao
 import com.ahm.sms.data.local.SmsMessageEntity
+import com.ahm.sms.data.importer.SmsBackupXmlParser
+import com.ahm.sms.data.importer.SmsHistoryImporter
+import com.ahm.sms.data.importer.SmsImportReport
+import com.ahm.sms.data.local.SmsMessageEntity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSmsApp: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
+    var importReport by remember { mutableStateOf<SmsImportReport?>(null) }
+    var importStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            importReport = withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.use { SmsBackupXmlParser.parse(it) }
+            }
+            importStatus = null
+        }
+    }
     val messages by (if (search.isBlank()) dao.observeInbox() else dao.search(search))
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val conversations = messages.groupBy { it.threadAddress }
@@ -68,7 +90,12 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
             Spacer(Modifier.size(24.dp))
             Text("ahm sms", fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF15213A))
             Text("همه گفتگوها، یک‌جا و مرتب", color = Color(0xFF74809A), fontSize = 14.sp,
-                modifier = Modifier.padding(top = 3.dp, bottom = 18.dp))
+                modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { filePicker.launch(arrayOf("application/xml", "text/xml", "*/*")) },
+                    shape = RoundedCornerShape(14.dp)) { Text("انتقال تاریخچه") }
+                importStatus?.let { Text(it, color = Color(0xFF52658F), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterVertically)) }
+            }
             if (!isDefaultSmsApp) {
                 Surface(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp), color = Color(0xFFEAF0FF)) {
                     Column(Modifier.padding(14.dp)) {
@@ -111,6 +138,51 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
                 }
             }
         }
+    }
+
+    importReport?.let { report ->
+        AlertDialog(
+            onDismissRequest = { importReport = null },
+            title = { Text("پیش‌نمایش انتقال پیام‌ها") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("پیام‌های قابل انتقال: ${report.messages.size}")
+                    Text("موارد ردشده: ${report.skipped}")
+                    Text("فرمت: پشتیبان XML پیامک")
+                    Text("برای نوشتن تاریخچه در حافظه پیامک اندروید، ahm sms باید برنامه پیش‌فرض پیامک باشد.")
+                    report.warnings.take(3).forEach { Text(it, color = Color(0xFF9A5B00), fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (!isDefaultSmsApp) {
+                        onRequestDefaultSmsApp()
+                    } else {
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                SmsHistoryImporter(context.contentResolver).import(report)
+                            }
+                            withContext(Dispatchers.IO) {
+                                dao.insertAll(report.messages.map {
+                                    SmsMessageEntity(
+                                        address = it.address,
+                                        threadAddress = it.address,
+                                        body = it.body,
+                                        dateMillis = it.dateMillis,
+                                        type = it.type,
+                                        read = it.read,
+                                        seen = it.seen
+                                    )
+                                })
+                            }
+                            importStatus = "واردشده: ${result.imported}، تکراری: ${result.duplicates}، ناموفق: ${result.failed}"
+                            importReport = null
+                        }
+                    }
+                }) { Text(if (isDefaultSmsApp) "شروع انتقال" else "فعال‌سازی برنامه پیش‌فرض") }
+            },
+            dismissButton = { TextButton(onClick = { importReport = null }) { Text("انصراف") } }
+        )
     }
 }
 
