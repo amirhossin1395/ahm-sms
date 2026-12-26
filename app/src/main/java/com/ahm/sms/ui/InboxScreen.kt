@@ -62,7 +62,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSmsApp: () -> Unit) {
+fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSmsApp: () -> Unit, notificationsAllowed: Boolean, onRequestNotifications: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var importReport by remember { mutableStateOf<SmsImportReport?>(null) }
     var importStatus by rememberSaveable { mutableStateOf<String?>(null) }
@@ -101,8 +101,11 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { filePicker.launch(arrayOf("application/xml", "text/xml", "*/*")) },
                     shape = RoundedCornerShape(14.dp)) { Text("انتقال تاریخچه") }
-                importStatus?.let { Text(it, color = Color(0xFF52658F), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterVertically)) }
+                if (!notificationsAllowed) {
+                    Button(onClick = onRequestNotifications, shape = RoundedCornerShape(14.dp)) { Text("فعال‌سازی اعلان") }
+                }
             }
+            importStatus?.let { Text(it, color = Color(0xFF52658F), fontSize = 11.sp) }
             if (!isDefaultSmsApp) {
                 Surface(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp), color = Color(0xFFEAF0FF)) {
                     Column(Modifier.padding(14.dp)) {
