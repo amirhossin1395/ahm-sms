@@ -45,7 +45,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun InboxScreen(dao: SmsMessageDao) {
+fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSmsApp: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     val messages by (if (search.isBlank()) dao.observeInbox() else dao.search(search))
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -69,6 +69,18 @@ fun InboxScreen(dao: SmsMessageDao) {
             Text("ahm sms", fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF15213A))
             Text("همه گفتگوها، یک‌جا و مرتب", color = Color(0xFF74809A), fontSize = 14.sp,
                 modifier = Modifier.padding(top = 3.dp, bottom = 18.dp))
+            if (!isDefaultSmsApp) {
+                Surface(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp), color = Color(0xFFEAF0FF)) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("برای فعال‌شدن پیامک واقعی", fontWeight = FontWeight.Bold, color = Color(0xFF1E3F9B))
+                        Text("ahm sms باید با اجازه‌ی خودت برنامه‌ی پیش‌فرض پیامک شود.", color = Color(0xFF52658F), fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        androidx.compose.material3.Button(onClick = onRequestDefaultSmsApp, shape = RoundedCornerShape(14.dp)) {
+                            Text("فعال‌سازی برنامه پیامک")
+                        }
+                    }
+                }
+            }
             OutlinedTextField(
                 value = search, onValueChange = { search = it },
                 modifier = Modifier.fillMaxWidth(),
