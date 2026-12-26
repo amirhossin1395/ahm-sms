@@ -26,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -66,7 +67,15 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSmsApp: () -> Unit, notificationsAllowed: Boolean, onRequestNotifications: () -> Unit) {
+fun InboxScreen(
+    dao: SmsMessageDao,
+    isDefaultSmsApp: Boolean,
+    onRequestDefaultSmsApp: () -> Unit,
+    notificationsAllowed: Boolean,
+    onRequestNotifications: () -> Unit,
+    themeMode: AppThemeMode,
+    onThemeModeChange: (AppThemeMode) -> Unit
+) {
     var search by rememberSaveable { mutableStateOf("") }
     var composerOpen by rememberSaveable { mutableStateOf(false) }
     var recipient by rememberSaveable { mutableStateOf("") }
@@ -91,21 +100,49 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
         .sortedByDescending { it.dateMillis }
 
     Scaffold(
-        containerColor = Color(0xFFF4F6FC),
+        containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { composerOpen = true; sendStatus = null },
-                containerColor = Color(0xFF315CE8),
-                contentColor = Color.White,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = RoundedCornerShape(20.dp)
             ) { Icon(Icons.Default.Add, contentDescription = "پیام جدید") }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
-            Spacer(Modifier.size(24.dp))
-            Text("ahm sms", fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF15213A))
-            Text("همه گفتگوها، یک‌جا و مرتب", color = Color(0xFF74809A), fontSize = 14.sp,
-                modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
+            Spacer(Modifier.size(18.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("ahm sms", fontSize = 29.sp, fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("پیام‌ها، هوشمندی و حریم خصوصی در یک جا",
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                            fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
+                    }
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)) {
+                        Text("SMS", modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    }
+                }
+            }
+            Text("ظاهر برنامه", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 15.dp, bottom = 7.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppThemeMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = { onThemeModeChange(mode) },
+                        label = { Text(mode.label) }
+                    )
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { filePicker.launch(arrayOf("application/xml", "text/xml", "*/*")) },
                     shape = RoundedCornerShape(14.dp)) { Text("انتقال تاریخچه") }
@@ -113,12 +150,12 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
                     Button(onClick = onRequestNotifications, shape = RoundedCornerShape(14.dp)) { Text("فعال‌سازی اعلان") }
                 }
             }
-            importStatus?.let { Text(it, color = Color(0xFF52658F), fontSize = 11.sp) }
+            importStatus?.let { Text(it, color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 11.sp) }
             if (!isDefaultSmsApp) {
-                Surface(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp), color = Color(0xFFEAF0FF)) {
+                Surface(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                     Column(Modifier.padding(14.dp)) {
-                        Text("برای فعال‌شدن پیامک واقعی", fontWeight = FontWeight.Bold, color = Color(0xFF1E3F9B))
-                        Text("ahm sms باید با اجازه‌ی خودت برنامه‌ی پیش‌فرض پیامک شود.", color = Color(0xFF52658F), fontSize = 12.sp,
+                        Text("برای فعال‌شدن پیامک واقعی", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        Text("ahm sms باید با اجازه‌ی خودت برنامه‌ی پیش‌فرض پیامک شود.", color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 12.sp,
                             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
                         androidx.compose.material3.Button(onClick = onRequestDefaultSmsApp, shape = RoundedCornerShape(14.dp)) {
                             Text("فعال‌سازی برنامه پیامک")
@@ -134,20 +171,20 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
                 singleLine = true, shape = RoundedCornerShape(18.dp)
             )
             Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("صندوق پیام‌ها", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15213A))
+                Text("صندوق پیام‌ها", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.weight(1f))
-                Text("${conversations.size} گفتگو", color = Color(0xFF74809A), fontSize = 12.sp)
+                Text("${conversations.size} گفتگو", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
             if (conversations.isEmpty()) {
-                Surface(Modifier.fillMaxWidth().padding(top = 24.dp), shape = RoundedCornerShape(24.dp), color = Color.White) {
+                Surface(Modifier.fillMaxWidth().padding(top = 24.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(66.dp).background(Color(0xFFEAF0FF), CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Archive, contentDescription = null, tint = Color(0xFF315CE8))
+                        Box(Modifier.size(66.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Archive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }
                         Text(if (search.isBlank()) "هنوز پیامی اینجا نیست" else "پیامی پیدا نشد",
-                            modifier = Modifier.padding(top = 16.dp), fontWeight = FontWeight.Bold, color = Color(0xFF15213A))
+                            modifier = Modifier.padding(top = 16.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(if (search.isBlank()) "بعد از دریافت پیامک، گفتگوها در این بخش نمایش داده می‌شوند." else "عبارت دیگری را جست‌وجو کن.",
-                            modifier = Modifier.padding(top = 6.dp), color = Color(0xFF74809A), fontSize = 13.sp)
+                            modifier = Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     }
                 }
             } else {
@@ -171,13 +208,13 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
                     OutlinedTextField(value = draft, onValueChange = { draft = it },
                         modifier = Modifier.fillMaxWidth(), label = { Text("متن پیام") }, minLines = 3)
                     suggestion?.let {
-                        Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(12.dp),
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.clickable { draft = draft.trimEnd() + " " + it.display }) {
                             Text("پاسخ محاسبه‌شده: ${it.display}  •  افزودن به پیام",
-                                modifier = Modifier.padding(12.dp), color = Color(0xFF2347B5), fontSize = 13.sp)
+                                modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
                         }
                     }
-                    sendStatus?.let { Text(it, color = Color(0xFF805500), fontSize = 12.sp) }
+                    sendStatus?.let { Text(it, color = MaterialTheme.colorScheme.onTertiaryContainer, fontSize = 12.sp) }
                 }
             },
             confirmButton = {
@@ -258,19 +295,19 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
 
 @Composable
 private fun ConversationRow(message: SmsMessageEntity) {
-    Surface(Modifier.fillMaxWidth().clickable { }, color = Color.White,
+    Surface(Modifier.fillMaxWidth().clickable { }, color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(50.dp).background(Color(0xFFE9EEFF), CircleShape), contentAlignment = Alignment.Center) {
-                Text(message.address.takeLast(1).ifBlank { "؟" }, color = Color(0xFF315CE8), fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Box(Modifier.size(50.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Text(message.address.takeLast(1).ifBlank { "؟" }, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 19.sp)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(message.address, fontWeight = FontWeight.SemiBold, color = Color(0xFF17233D))
-                Text(message.body, color = Color(0xFF758097), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(message.address, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(message.body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 MessageInsights(message.body)
             }
-            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.dateMillis)), color = Color(0xFF8993A7), fontSize = 11.sp)
+            Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.dateMillis)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
     }
 }
@@ -283,17 +320,17 @@ private fun MessageInsights(body: String) {
     if (math == null && links.isEmpty()) return
     Column(Modifier.padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         math?.let {
-            Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(9.dp)) {
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(9.dp)) {
                 Text("پاسخ پیشنهادی: ${it.display}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = Color(0xFF2347B5), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         links.take(2).forEach { link ->
             val suspicious = link.risk == LinkRisk.SUSPICIOUS
-            Surface(color = if (suspicious) Color(0xFFFFE9E8) else Color(0xFFFFF4D8), shape = RoundedCornerShape(9.dp)) {
+            Surface(color = if (suspicious) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(9.dp)) {
                 Text(if (suspicious) "هشدار لینک: مشکوک" else "وضعیت لینک: تأییدنشده",
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = if (suspicious) Color(0xFF9B2525) else Color(0xFF805500),
+                    color = if (suspicious) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
                     fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
