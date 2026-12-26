@@ -52,6 +52,9 @@ import com.ahm.sms.data.local.SmsMessageEntity
 import com.ahm.sms.data.importer.SmsBackupXmlParser
 import com.ahm.sms.data.importer.SmsHistoryImporter
 import com.ahm.sms.data.importer.SmsImportReport
+import com.ahm.sms.intelligence.SmartMathEngine
+import com.ahm.sms.security.SmsLinkSafetyAnalyzer
+import com.ahm.sms.security.LinkRisk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -202,8 +205,34 @@ private fun ConversationRow(message: SmsMessageEntity) {
             Column(Modifier.weight(1f)) {
                 Text(message.address, fontWeight = FontWeight.SemiBold, color = Color(0xFF17233D))
                 Text(message.body, color = Color(0xFF758097), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MessageInsights(message.body)
             }
             Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.dateMillis)), color = Color(0xFF8993A7), fontSize = 11.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun MessageInsights(body: String) {
+    val math = SmartMathEngine.solveFromText(body)
+    val links = SmsLinkSafetyAnalyzer.inspectText(body)
+    if (math == null && links.isEmpty()) return
+    Column(Modifier.padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        math?.let {
+            Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(9.dp)) {
+                Text("پاسخ پیشنهادی: ${it.display}", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = Color(0xFF2347B5), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        links.take(2).forEach { link ->
+            val suspicious = link.risk == LinkRisk.SUSPICIOUS
+            Surface(color = if (suspicious) Color(0xFFFFE9E8) else Color(0xFFFFF4D8), shape = RoundedCornerShape(9.dp)) {
+                Text(if (suspicious) "هشدار لینک: مشکوک" else "وضعیت لینک: تأییدنشده",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = if (suspicious) Color(0xFF9B2525) else Color(0xFF805500),
+                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
