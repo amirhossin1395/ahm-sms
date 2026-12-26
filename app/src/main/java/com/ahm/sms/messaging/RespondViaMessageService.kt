@@ -1,0 +1,17 @@
+package com.ahm.sms.messaging
+
+import android.app.Service
+import android.content.Intent
+import android.os.IBinder
+
+class RespondViaMessageService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val destination = intent?.data?.schemeSpecificPart
+            ?: intent?.getStringExtra(Intent.EXTRA_PHONE_NUMBER)
+        val body = intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        if (!destination.isNullOrBlank() && body.isNotBlank()) SmsSender(this).send(destination, body)
+        stopSelf(startId)
+        return START_NOT_STICKY
+    }
+}
