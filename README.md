@@ -2,36 +2,38 @@
 
 An advanced native Android SMS application built with Kotlin and Jetpack Compose.
 
-## Current status
+## Product direction
 
-**Early development.** This repository contains the initial Android project structure and a UI prototype with sample conversations. It is not yet a functional SMS client.
+ahm sms aims to be a polished, privacy-first Android messaging client. The goal is broad SMS/MMS feature coverage while respecting Android platform rules, carrier capabilities, and user consent.
 
-Not implemented yet:
-- Real SMS/MMS sending and receiving
-- Android default SMS app role and required components
-- Dual-SIM selection and delivery handling
-- Persistent message database
-- Contacts integration, notifications, and conversation details
-- Backup and restore
+## Message history and migration
 
-## Planned capabilities
+The project includes a streaming parser for XML backups produced by the popular **SMS Backup & Restore** app and a system-provider importer.
 
-- Modern Material 3 interface
-- Inbox search and conversation organization
-- Persian-first interface with RTL support
-- Light, dark, and system themes
-- Local message storage using Room
-- Settings storage using DataStore
-- Background work using WorkManager
-- Spam controls, archive, favorites, and user-controlled backup
+- Import is designed to preserve sender, body, timestamp, message type, read/seen state, and service-center metadata.
+- Duplicate detection uses sender + timestamp + body + type.
+- The parser reports skipped records and does not upload message content.
+- Writing to Android's system SMS database is restricted by Android. The app must hold the default-SMS role before importing records into the system provider.
+- The system SMS provider is shared by SMS apps, so messages already present on the device may be visible after the app obtains the required role and read permission.
+
+The parser/importer are foundational components. A polished import wizard, archive preview, progress UI, rollback strategy, and device-level validation are still required before this is a complete migration experience.
+
+## Planned capability areas
+
+- SMS and MMS conversations, delivery state, resend, drafts, attachments, and group messaging where supported by the device/carrier.
+- Dual-SIM selection and subscription-aware sending.
+- Conversation history, search, archive, pin, mute, favorites, spam/block controls, and trash/recovery where platform APIs permit.
+- Contacts, caller identity, notification channels, quick replies, and conversation shortcuts.
+- Backup, restore, export, and migration from compatible XML archives.
+- OTP detection and message categorization performed locally.
+- Accessibility, large text, dynamic color, Persian RTL, localization, and light/dark/system themes.
+- Privacy controls, app lock, optional encrypted backups, and transparent permission explanations.
 
 ## Technology
 
-- Kotlin
-- Android SDK
-- Jetpack Compose
-- Material 3
+- Kotlin, Android SDK, Jetpack Compose, Material 3
 - Gradle Kotlin DSL
+- Planned persistence: Room; settings: DataStore; background work: WorkManager
 
 ## Build
 
@@ -40,12 +42,14 @@ Not implemented yet:
 3. Allow Gradle sync to finish.
 4. Run the `app` configuration on an Android device or emulator.
 
-A successful build has not yet been verified in this repository.
+A successful build and device test have not yet been verified. Treat this repository as active early development, not as a production-ready SMS client.
 
-## Privacy and permissions
+## Platform and privacy
 
-The initial prototype requests no SMS or contacts permissions and does not send message data to a server. Real messaging support will be added only with Android's required user-granted role and permissions. Message content and verification codes should remain on-device by default.
+Android requires an app to qualify for and obtain the user's default-SMS role for core SMS database and messaging operations. Permissions and role prompts must be requested transparently and only when the related feature is used. Carrier and device support varies, especially for MMS and multi-SIM behavior.
+
+Message bodies, phone numbers, attachments, and verification codes should remain on-device by default. No message content is sent to a server by the import components.
 
 ## License
 
-This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only). See [LICENSE](LICENSE).
+GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE).
