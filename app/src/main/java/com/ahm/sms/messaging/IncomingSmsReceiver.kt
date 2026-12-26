@@ -6,6 +6,7 @@ import android.content.Intent
 import android.provider.Telephony
 import com.ahm.sms.data.local.AhmSmsDatabase
 import com.ahm.sms.data.local.SmsMessageEntity
+import com.ahm.sms.notifications.IncomingMessageNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,6 +29,7 @@ class IncomingSmsReceiver : BroadcastReceiver() {
             try {
                 SmsProviderWriter.insertIncoming(context, entity)
                 AhmSmsDatabase.getInstance(context).smsMessageDao().insert(entity)
+                IncomingMessageNotifier.show(context, sender, entity.body)
             } finally { pending.finish() }
         }
     }
