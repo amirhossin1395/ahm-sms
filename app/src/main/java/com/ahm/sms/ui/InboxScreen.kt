@@ -257,7 +257,7 @@ fun InboxScreen(
                     Text("موارد ردشده: ${report.skipped}")
                     Text("فرمت: پشتیبان XML پیامک")
                     Text("برای نوشتن تاریخچه در حافظه پیامک اندروید، ahm sms باید برنامه پیش‌فرض پیامک باشد.")
-                    report.warnings.take(3).forEach { Text(it, color = Color(0xFF9A5B00), fontSize = 12.sp) }
+                    report.warnings.take(3).forEach { Text(it, color = MaterialTheme.colorScheme.onTertiaryContainer, fontSize = 12.sp) }
                 }
             },
             confirmButton = {
