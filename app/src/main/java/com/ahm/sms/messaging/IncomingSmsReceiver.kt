@@ -13,31 +13,22 @@ import kotlinx.coroutines.launch
 class IncomingSmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_DELIVER_ACTION) return
-        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
-        if (messages.isNullOrEmpty()) return
-
+        val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+        if (parts.isNullOrEmpty()) return
+        val sender = parts.first().originatingAddress ?: return
+        val entity = SmsMessageEntity(
+            address = sender,
+            threadAddress = sender,
+            body = parts.joinToString(separator = "") { it.messageBody.orEmpty() },
+            dateMillis = parts.first().timestampMillis,
+            type = Telephony.Sms.MESSAGE_TYPE_INBOX
+        )
         val pending = goAsync()
-        val entities = messages.mapNotNull { sms ->
-            val sender = sms.originatingAddress ?: return@mapNotNull null
-            SmsMessageEntity(
-                address = sender,
-                threadAddress = sender,
-                body = sms.messageBody.orEmpty(),
-                dateMillis = sms.timestampMillis,
-                type = Telephony.Sms.MESSAGE_TYPE_INBOX,
-                read = false,
-                seen = false
-            )
-        }
-
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (entities.isNotEmpty()) {
-                    AhmSmsDatabase.getInstance(context).smsMessageDao().insertAll(entities)
-                }
-            } finally {
-                pending.finish()
-            }
+                SmsProviderWriter.insertIncoming(context, entity)
+                AhmSmsDatabase.getInstance(context).smsMessageDao().insert(entity)
+            } finally { pending.finish() }
         }
     }
 }
