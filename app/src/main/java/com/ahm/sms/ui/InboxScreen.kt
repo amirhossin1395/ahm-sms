@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,6 +85,7 @@ fun InboxScreen(
     var sendStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var importReport by remember { mutableStateOf<SmsImportReport?>(null) }
     var importStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedThreadAddress by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -190,12 +192,21 @@ fun InboxScreen(
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(conversations, key = { it.id }) { message -> ConversationRow(message) }
+                    items(conversations, key = { it.id }) { message -> ConversationRow(message, onClick = { selectedThreadAddress = message.threadAddress }) }
                 }
             }
         }
     }
 
+
+    selectedThreadAddress?.let { address ->
+        ConversationDetailDialog(
+            address = address,
+            dao = dao,
+            isDefaultSmsApp = isDefaultSmsApp,
+            onDismiss = { selectedThreadAddress = null }
+        )
+    }
 
     if (composerOpen) {
         val suggestion = SmartMathEngine.solveFromText(draft)
@@ -295,8 +306,8 @@ fun InboxScreen(
 }
 
 @Composable
-private fun ConversationRow(message: SmsMessageEntity) {
-    Surface(Modifier.fillMaxWidth().clickable { }, color = MaterialTheme.colorScheme.surface,
+private fun ConversationRow(message: SmsMessageEntity, onClick: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(50.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape), contentAlignment = Alignment.Center) {
@@ -313,6 +324,100 @@ private fun ConversationRow(message: SmsMessageEntity) {
     }
 }
 
+
+
+@Composable
+private fun ConversationDetailDialog(
+    address: String,
+    dao: SmsMessageDao,
+    isDefaultSmsApp: Boolean,
+    onDismiss: () -> Unit
+) {
+    var draft by rememberSaveable(address) { mutableStateOf("") }
+    var status by rememberSaveable(address) { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val messages by dao.observeThread(address).collectAsStateWithLifecycle(initialValue = emptyList())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(address, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(messages, key = { it.id }) { message ->
+                        val outgoing = message.type == Telephony.Sms.MESSAGE_TYPE_SENT
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (outgoing) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(Modifier.padding(11.dp)) {
+                                Text(
+                                    message.body,
+                                    color = if (outgoing) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                        .format(Date(message.dateMillis)),
+                                    modifier = Modifier.padding(top = 5.dp),
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("پاسخ") },
+                    minLines = 2,
+                    maxLines = 4
+                )
+                status?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (!isDefaultSmsApp) {
+                    status = "برای ارسال، ابتدا ahm sms را برنامه پیش‌فرض پیامک کن."
+                } else if (draft.isBlank()) {
+                    status = "متن پیام خالی است."
+                } else {
+                    val body = draft.trim()
+                    when (val result = SmsSender(context).send(address, body)) {
+                        SmsSendResult.QueuedBySystem -> {
+                            val sent = SmsMessageEntity(
+                                address = address,
+                                threadAddress = address,
+                                body = body,
+                                dateMillis = System.currentTimeMillis(),
+                                type = Telephony.Sms.MESSAGE_TYPE_SENT,
+                                read = true,
+                                seen = true
+                            )
+                            scope.launch(Dispatchers.IO) {
+                                SmsProviderWriter.insertSent(context, sent)
+                                dao.insert(sent)
+                            }
+                            draft = ""
+                            status = "پیام به صف ارسال سیستم سپرده شد."
+                        }
+                        is SmsSendResult.Failed -> status = result.reason
+                    }
+                }
+            }) { Text("ارسال") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
+}
 
 @Composable
 private fun MessageInsights(body: String) {
