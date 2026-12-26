@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
@@ -55,6 +56,10 @@ import com.ahm.sms.data.importer.SmsImportReport
 import com.ahm.sms.intelligence.SmartMathEngine
 import com.ahm.sms.security.SmsLinkSafetyAnalyzer
 import com.ahm.sms.security.LinkRisk
+import com.ahm.sms.messaging.SmsSender
+import com.ahm.sms.messaging.SmsSendResult
+import com.ahm.sms.messaging.SmsProviderWriter
+import android.provider.Telephony
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,6 +69,10 @@ import java.util.Date
 @Composable
 fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSmsApp: () -> Unit, notificationsAllowed: Boolean, onRequestNotifications: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
+    var composerOpen by rememberSaveable { mutableStateOf(false) }
+    var recipient by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
+    var sendStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var importReport by remember { mutableStateOf<SmsImportReport?>(null) }
     var importStatus by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -86,7 +95,7 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
         containerColor = Color(0xFFF4F6FC),
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { /* Composer screen will be added next. */ },
+                onClick = { composerOpen = true; sendStatus = null },
                 containerColor = Color(0xFF315CE8),
                 contentColor = Color.White,
                 shape = RoundedCornerShape(20.dp)
@@ -148,6 +157,58 @@ fun InboxScreen(dao: SmsMessageDao, isDefaultSmsApp: Boolean, onRequestDefaultSm
                 }
             }
         }
+    }
+
+
+    if (composerOpen) {
+        val suggestion = SmartMathEngine.solveFromText(draft)
+        AlertDialog(
+            onDismissRequest = { composerOpen = false },
+            title = { Text("پیام جدید") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = recipient, onValueChange = { recipient = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("شماره گیرنده") }, singleLine = true)
+                    OutlinedTextField(value = draft, onValueChange = { draft = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("متن پیام") }, minLines = 3)
+                    suggestion?.let {
+                        Surface(color = Color(0xFFEAF0FF), shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.clickable { draft = draft.trimEnd() + " " + it.display }) {
+                            Text("پاسخ محاسبه‌شده: ${it.display}  •  افزودن به پیام",
+                                modifier = Modifier.padding(12.dp), color = Color(0xFF2347B5), fontSize = 13.sp)
+                        }
+                    }
+                    sendStatus?.let { Text(it, color = Color(0xFF805500), fontSize = 12.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (!isDefaultSmsApp) {
+                        sendStatus = "ابتدا ahm sms را با اجازه خودت برنامه پیش‌فرض پیامک کن."
+                    } else {
+                        val result = SmsSender(context).send(recipient.trim(), draft)
+                        when (result) {
+                            SmsSendResult.QueuedBySystem -> {
+                                val sent = SmsMessageEntity(
+                                    address = recipient.trim(), threadAddress = recipient.trim(),
+                                    body = draft, dateMillis = System.currentTimeMillis(),
+                                    type = Telephony.Sms.MESSAGE_TYPE_SENT, read = true, seen = true
+                                )
+                                scope.launch(Dispatchers.IO) {
+                                    SmsProviderWriter.insertSent(context, sent)
+                                    dao.insert(sent)
+                                }
+                                sendStatus = "پیام به صف ارسال سیستم سپرده شد."
+                                composerOpen = false
+                                recipient = ""; draft = ""
+                            }
+                            is SmsSendResult.Failed -> sendStatus = result.reason
+                        }
+                    }
+                }) { Text("ارسال پیامک") }
+            },
+            dismissButton = { TextButton(onClick = { composerOpen = false }) { Text("بستن") } }
+        )
     }
 
     importReport?.let { report ->
