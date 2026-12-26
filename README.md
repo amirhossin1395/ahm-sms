@@ -2,11 +2,13 @@
 
 A privacy-first native Android SMS client built with Kotlin and Jetpack Compose.
 
-## Current development status
+## Project status
 
-**Early development / not production-ready.** This repository now contains the first local message-history foundation and an initial XML backup import flow. The application has not yet been built and tested on a physical Android device.
+**Active development. Not yet ready for public release or Myket submission.**
 
-### Implemented foundations
+The current GitHub Actions pipeline has successfully run unit tests and produced a Debug APK. The project now also contains a protected workflow for producing a signed Release APK after the owner configures private signing secrets.
+
+## Implemented foundations
 
 - Room database and DAO for local SMS history, thread observation, search, archive/star/spam flags, and deletion.
 - Android SMS role request helper and initial SMS app intent declarations.
@@ -18,21 +20,43 @@ A privacy-first native Android SMS client built with Kotlin and Jetpack Compose.
 - SMS composer with optional local arithmetic answer suggestions.
 - On-device URL inspection heuristics with explicit UNKNOWN / SUSPICIOUS outcomes.
 - Incoming-message notification channel and a user-triggered Android 13+ notification permission prompt.
+- Theme mode selection (light, dark, system).
 - Persian and English product/engineering documentation under `docs/`.
-- GitHub Actions workflow for a debug APK build.
+- GitHub Actions unit-test and Debug APK pipeline.
+- Release signing configuration that reads secrets from environment variables or Gradle properties.
+- Manual GitHub Actions workflow for a signed Release APK; the keystore is not committed to the repository.
 
-### Not complete yet
+## Not complete yet
 
 - MMS/WAP push receiving, downloading, attachments, and group MMS.
 - Full default-SMS role qualification across supported Android versions and OEM devices.
-- Runtime permission and role edge-case testing.
-- Conversation detail screen, sent/delivered status receivers, scheduled SMS, drafts, and resend.
-- Contact lookup, quick replies, spam reporting/blocklist UI, and multi-SIM picker.
+- Runtime permission and role edge-case testing on physical devices.
+- Dedicated conversation detail screen, sent/delivered status receivers, scheduled SMS, drafts, and resend.
+- Contact lookup, quick replies, spam reporting/blocklist UI, and full multi-SIM picker.
 - Full backup/restore, encrypted export, migration from other backup formats, and rollback after partial import.
-- Composer math suggestions are basic arithmetic only; richer natural-language math and handwriting recognition are not implemented.
+- Rich natural-language math; current assistant handles basic arithmetic only.
 - Link checks are local heuristics only. They do not query threat-intelligence feeds and cannot certify a link as safe.
-- Accessibility review, localization, dynamic color, dark theme, and polished motion design.
-- Automated unit/instrumentation tests and real-device validation.
+- Accessibility review, full localization, and final UI polish.
+- Instrumentation/device tests and release acceptance testing.
+
+## Build
+
+### Debug
+
+GitHub Actions runs unit tests and `assembleDebug` on pushes and pull requests to `main`. The resulting artifact is named `ahm-sms-debug-apk`.
+
+### Signed Release
+
+See [docs/MYKET-RELEASE.fa.md](docs/MYKET-RELEASE.fa.md). The signed release workflow requires these GitHub Actions repository secrets:
+
+- `AHM_KEYSTORE_BASE64`
+- `AHM_KEYSTORE_PASSWORD`
+- `AHM_KEY_ALIAS`
+- `AHM_KEY_PASSWORD`
+
+Run **Actions → Android CI → Run workflow** and enable `build_release`. The resulting artifact is named `ahm-sms-myket-release-apk`.
+
+Never commit the keystore or its passwords. Keep a secure offline backup of the signing key; future updates must use the same signing identity.
 
 ## Message history migration
 
@@ -46,12 +70,6 @@ Android restricts writes to the shared SMS provider. Importing into the system m
 - Room for local message history
 - DataStore and WorkManager dependencies prepared for subsequent modules
 - Gradle Kotlin DSL and KSP
-
-## Build
-
-GitHub Actions runs `gradle assembleDebug` on pushes and pull requests. The workflow result is the source of truth for build status. A successful build has not yet been confirmed.
-
-To build locally, open the repository in Android Studio, install the Android SDK platform configured by the project, sync Gradle, and run the `app` configuration.
 
 ## Platform and privacy
 
