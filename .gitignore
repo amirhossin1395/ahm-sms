@@ -33,3 +33,11 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+
+# Signing configuration and private credentials
+keystore.properties
+*.keystore
+secrets.properties
+.env
+.env.*
