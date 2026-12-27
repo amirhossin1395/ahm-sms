@@ -541,7 +541,7 @@ private fun MessageInsights(body: String, maxHints: Int) {
                     color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        links.take(maxHints.coerceAtLeast(1)).forEach { link ->
+        links.take(2).forEach { link ->
             val suspicious = link.risk == LinkRisk.SUSPICIOUS
             Surface(color = if (suspicious) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(9.dp)) {
                 Text(if (suspicious) "هشدار لینک: مشکوک" else "وضعیت لینک: تأییدنشده",
