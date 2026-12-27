@@ -8,7 +8,7 @@ android {
     namespace = "com.ahm.sms"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.ahm.sms"
+        applicationId = "com.ahm.sms.pro"
         minSdk = 30
         targetSdk = 36
         versionCode = 3
