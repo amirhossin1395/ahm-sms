@@ -232,7 +232,7 @@ fun InboxScreen(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }\n            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { filePicker.launch(arrayOf("application/xml", "text/xml", "*/*")) },
                     shape = RoundedCornerShape(14.dp)) { Text("انتقال تاریخچه") }
                 if (!notificationsAllowed) {
@@ -301,7 +301,7 @@ fun InboxScreen(
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(conversations, key = { it.id }) { message -> ConversationRow(message, performanceProfile, onClick = { selectedThreadAddress = message.threadAddress }) }
+                    items(conversations, key = { it.id }) { message -> ConversationRow(message, performanceProfile, contactsAllowed, onClick = { selectedThreadAddress = message.threadAddress }) }
                 }
             }
         }
@@ -415,7 +415,7 @@ fun InboxScreen(
 }
 
 @Composable
-private fun ConversationRow(message: SmsMessageEntity, performanceProfile: AdaptivePerformanceProfile, onClick: () -> Unit) {
+private fun ConversationRow(message: SmsMessageEntity, performanceProfile: AdaptivePerformanceProfile, contactsAllowed: Boolean, onClick: () -> Unit) {\n    val context = LocalContext.current\n    val contactName by produceState(initialValue = message.address, message.address, contactsAllowed) {\n        value = if (contactsAllowed) withContext(Dispatchers.IO) { ContactNameResolver.displayName(context, message.address) ?: message.address } else message.address\n    }
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -424,7 +424,7 @@ private fun ConversationRow(message: SmsMessageEntity, performanceProfile: Adapt
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(message.address, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(contactName, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text(message.body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 MessageInsights(message.body, performanceProfile.maxInlineHints)
             }
