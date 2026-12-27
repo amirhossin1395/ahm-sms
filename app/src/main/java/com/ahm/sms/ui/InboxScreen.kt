@@ -301,7 +301,7 @@ fun InboxScreen(
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(conversations, key = { it.id }) { message -> ConversationRow(message, onClick = { selectedThreadAddress = message.threadAddress }) }
+                    items(conversations, key = { it.id }) { message -> ConversationRow(message, performanceProfile, onClick = { selectedThreadAddress = message.threadAddress }) }
                 }
             }
         }
@@ -415,7 +415,7 @@ fun InboxScreen(
 }
 
 @Composable
-private fun ConversationRow(message: SmsMessageEntity, onClick: () -> Unit) {
+private fun ConversationRow(message: SmsMessageEntity, performanceProfile: AdaptivePerformanceProfile, onClick: () -> Unit) {
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
