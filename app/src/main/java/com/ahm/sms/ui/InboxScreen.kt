@@ -237,8 +237,6 @@ fun InboxScreen(
                     }
                 }
             }
-            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }
-            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { filePicker.launch(arrayOf("application/xml", "text/xml", "*/*")) },
                     shape = RoundedCornerShape(14.dp)) { Text("انتقال تاریخچه") }
@@ -249,6 +247,7 @@ fun InboxScreen(
                     Button(onClick = onRequestContacts, shape = RoundedCornerShape(14.dp)) { Text("اتصال مخاطبین") }
                 }
             }
+            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }
             importStatus?.let { Text(it, color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 11.sp) }
             if (!isDefaultSmsApp) {
                 Surface(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
