@@ -22,6 +22,8 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 - Local Smart Actions extraction for labeled tracking codes, phone numbers, and ISO dates, shown as reviewable hints in inbox previews.
 - Incoming-message notification channel and a user-triggered Android 13+ notification permission prompt.
 - Theme mode selection (light, dark, system).
+- Automatic on-device performance tier selection (Lite, Balanced, Full) based on Android low-RAM status, memory class and availability, CPU cores, free storage, battery saver, and memory-pressure callbacks.
+- Adaptive performance profiles are evaluated locally and never require cloud access; core SMS data and messaging are not removed when the app switches to a lighter profile.
 - Persian and English product/engineering documentation under `docs/`.
 - GitHub Actions unit-test and Debug APK pipeline.
 - Release signing configuration that reads secrets from environment variables or Gradle properties.
