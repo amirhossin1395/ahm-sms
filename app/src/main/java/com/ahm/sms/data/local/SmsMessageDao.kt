@@ -15,7 +15,12 @@ interface SmsMessageDao {
     @Query("SELECT * FROM sms_messages WHERE threadAddress = :address ORDER BY dateMillis ASC")
     fun observeThread(address: String): Flow<List<SmsMessageEntity>>
 
-    @Query("SELECT * FROM sms_messages WHERE body LIKE '%' || :query || '%' OR address LIKE '%' || :query || '%' ORDER BY dateMillis DESC")
+    @Query("""
+        SELECT * FROM sms_messages
+        WHERE isArchived = 0 AND isSpam = 0
+          AND (body LIKE '%' || :query || '%' OR address LIKE '%' || :query || '%')
+        ORDER BY dateMillis DESC
+    """)
     fun search(query: String): Flow<List<SmsMessageEntity>>
 
     @Query("SELECT * FROM sms_messages WHERE isArchived = 1 ORDER BY dateMillis DESC")

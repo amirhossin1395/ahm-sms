@@ -19,8 +19,15 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 - Compose inbox connected to Room rather than demo conversations.
 - SMS composer with optional local arithmetic answer suggestions.
 - On-device URL inspection heuristics with explicit UNKNOWN / SUSPICIOUS outcomes.
+- Local Smart Actions extraction for labeled tracking codes, phone numbers, and ISO dates, shown as reviewable hints in inbox previews.
 - Incoming-message notification channel and a user-triggered Android 13+ notification permission prompt.
 - Theme mode selection (light, dark, system).
+- Automatic on-device performance tier selection (Lite, Balanced, Full) based on Android low-RAM status, memory class and availability, CPU cores, free storage, battery saver, and memory-pressure callbacks.
+- Optional contact permission and automatic local phone-number-to-contact-name resolution in the inbox.
+- Guided first-run default-SMS setup using Android's official system role confirmation; the app never changes the default handler silently.
+- Automatic, read-only import of existing Android SMS Provider history into Room after the user grants AHM SMS the default-SMS role. The import is batched, deduplicated, incremental on later launches, and stays entirely on-device.
+- A Myket rating shortcut that opens the native Myket comment route for `com.ahm.sms`, with a web listing fallback when the Myket app is unavailable.
+- Adaptive performance profiles are evaluated locally and never require cloud access; core SMS data and messaging are not removed when the app switches to a lighter profile.
 - Persian and English product/engineering documentation under `docs/`.
 - GitHub Actions unit-test and Debug APK pipeline.
 - Release signing configuration that reads secrets from environment variables or Gradle properties.
@@ -32,8 +39,8 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 - Full default-SMS role qualification across supported Android versions and OEM devices.
 - Runtime permission and role edge-case testing on physical devices.
 - Dedicated conversation detail screen, sent/delivered status receivers, scheduled SMS, drafts, and resend.
-- Contact lookup, quick replies, spam reporting/blocklist UI, and full multi-SIM picker.
-- Full backup/restore, encrypted export, migration from other backup formats, and rollback after partial import.
+- Quick replies, spam reporting/blocklist UI, full multi-SIM picker, and richer contact picker/search.
+- Full encrypted backup/restore, migration from private app-specific backups or additional formats, and rollback after partial import. Existing shared Android SMS Provider history is imported automatically once the default-SMS role is granted.
 - Rich natural-language math; current assistant handles basic arithmetic only.
 - Link checks are local heuristics only. They do not query threat-intelligence feeds and cannot certify a link as safe.
 - Accessibility review, full localization, and final UI polish.

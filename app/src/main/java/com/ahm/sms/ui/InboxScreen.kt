@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.StarRate
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,15 +55,22 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahm.sms.data.local.SmsMessageDao
 import com.ahm.sms.data.local.SmsMessageEntity
+import com.ahm.sms.data.local.InboxFilter
+import com.ahm.sms.data.local.filterConversations
 import com.ahm.sms.data.importer.SmsBackupXmlParser
 import com.ahm.sms.data.importer.SmsHistoryImporter
 import com.ahm.sms.data.importer.SmsImportReport
 import com.ahm.sms.intelligence.SmartMathEngine
+import com.ahm.sms.intelligence.MessageActionExtractor
+import com.ahm.sms.intelligence.MessageActionType
 import com.ahm.sms.security.SmsLinkSafetyAnalyzer
 import com.ahm.sms.security.LinkRisk
 import com.ahm.sms.messaging.SmsSender
 import com.ahm.sms.messaging.SmsSendResult
 import com.ahm.sms.messaging.SmsProviderWriter
+import com.ahm.sms.performance.AdaptivePerformanceProfile
+import com.ahm.sms.contacts.ContactNameResolver
+import com.ahm.sms.store.MyketReviewLauncher
 import android.provider.Telephony
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,10 +85,15 @@ fun InboxScreen(
     onRequestDefaultSmsApp: () -> Unit,
     notificationsAllowed: Boolean,
     onRequestNotifications: () -> Unit,
+    contactsAllowed: Boolean,
+    onRequestContacts: () -> Unit,
+    historySyncStatus: String?,
     themeMode: AppThemeMode,
-    onThemeModeChange: (AppThemeMode) -> Unit
+    onThemeModeChange: (AppThemeMode) -> Unit,
+    performanceProfile: AdaptivePerformanceProfile
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf(InboxFilter.ALL) }
     var composerOpen by rememberSaveable { mutableStateOf(false) }
     var recipient by rememberSaveable { mutableStateOf("") }
     var draft by rememberSaveable { mutableStateOf("") }
@@ -86,6 +101,7 @@ fun InboxScreen(
     var importReport by remember { mutableStateOf<SmsImportReport?>(null) }
     var importStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedThreadAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDefaultSmsSetup by rememberSaveable { mutableStateOf(!isDefaultSmsApp) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -98,9 +114,14 @@ fun InboxScreen(
     }
     val messages by (if (search.isBlank()) dao.observeInbox() else dao.search(search))
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val conversations = messages.groupBy { it.threadAddress }
-        .mapNotNull { (_, thread) -> thread.maxByOrNull { it.dateMillis } }
-        .sortedByDescending { it.dateMillis }
+    val conversations = remember(messages, selectedFilter) {
+        filterConversations(messages, selectedFilter)
+    }
+    val unreadConversationCount = remember(messages) {
+        messages.groupBy { it.threadAddress }.values.count { thread ->
+            thread.any { !it.read && it.type != Telephony.Sms.MESSAGE_TYPE_SENT }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -115,35 +136,118 @@ fun InboxScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Spacer(Modifier.size(18.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF182A58),
+                                Color(0xFF3157B7),
+                                Color(0xFF087E83)
+                            )
+                        ),
+                        shape = RoundedCornerShape(30.dp)
+                    )
             ) {
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("ahm sms", fontSize = 29.sp, fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("پیام‌ها، هوشمندی و حریم خصوصی در یک جا",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-                            fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
+                Column(Modifier.padding(22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "AHM SMS",
+                                fontSize = 27.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
+                            )
+                            Text(
+                                "پیام‌رسانی، با تمرکز بر تجربه بهتر",
+                                color = Color.White.copy(alpha = 0.84f),
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 5.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                "ULTRA",
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp
+                            )
+                        }
                     }
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)) {
-                        Text("SMS", modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        listOf(
+                            "گفتگوها" to conversations.size.toString(),
+                            "خوانده‌نشده" to unreadConversationCount.toString(),
+                            "حالت نمایش" to themeMode.label
+                        ).forEach { (label, value) ->
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(17.dp),
+                                color = Color.White.copy(alpha = 0.13f)
+                            ) {
+                                Column(Modifier.padding(horizontal = 11.dp, vertical = 12.dp)) {
+                                    Text(
+                                        value,
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        label,
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        fontSize = 10.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 3.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { MyketReviewLauncher.open(context) }) {
+                    Icon(Icons.Default.StarRate, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("امتیاز دادن به AHM SMS در مایکت")
+                }
+            }
+            Surface(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("تنظیم خودکار عملکرد: ${performanceProfile.tier.label}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(performanceProfile.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
                 }
             }
             Text("ظاهر برنامه", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 15.dp, bottom = 7.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppThemeMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = themeMode == mode,
-                        onClick = { onThemeModeChange(mode) },
-                        label = { Text(mode.label) }
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    Modifier.padding(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { onThemeModeChange(mode) },
+                            label = { Text(mode.label, fontWeight = FontWeight.SemiBold) }
+                        )
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,7 +256,11 @@ fun InboxScreen(
                 if (!notificationsAllowed) {
                     Button(onClick = onRequestNotifications, shape = RoundedCornerShape(14.dp)) { Text("فعال‌سازی اعلان") }
                 }
+                if (!contactsAllowed) {
+                    Button(onClick = onRequestContacts, shape = RoundedCornerShape(14.dp)) { Text("اتصال مخاطبین") }
+                }
             }
+            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }
             importStatus?.let { Text(it, color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 11.sp) }
             if (!isDefaultSmsApp) {
                 Surface(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
@@ -176,7 +284,30 @@ fun InboxScreen(
             Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("صندوق پیام‌ها", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.weight(1f))
+                Text("$unreadConversationCount خوانده‌نشده", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(
+                    InboxFilter.ALL to "همه",
+                    InboxFilter.UNREAD to "خوانده‌نشده",
+                    InboxFilter.STARRED to "ستاره‌دار",
+                    InboxFilter.SENT to "ارسالی"
+                ).forEach { (filter, label) ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(label, maxLines = 1) }
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${conversations.size} گفتگو", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                if (selectedFilter != InboxFilter.ALL || search.isNotBlank()) {
+                    TextButton(onClick = { selectedFilter = InboxFilter.ALL; search = "" }) {
+                        Text("پاک‌کردن فیلترها")
+                    }
+                }
             }
             if (conversations.isEmpty()) {
                 Surface(Modifier.fillMaxWidth().padding(top = 24.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
@@ -192,12 +323,31 @@ fun InboxScreen(
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(conversations, key = { it.id }) { message -> ConversationRow(message, onClick = { selectedThreadAddress = message.threadAddress }) }
+                    items(conversations, key = { it.id }) { message -> ConversationRow(message, performanceProfile, contactsAllowed, onClick = { selectedThreadAddress = message.threadAddress }) }
                 }
             }
         }
     }
 
+
+    if (showDefaultSmsSetup && !isDefaultSmsApp) {
+        AlertDialog(
+            onDismissRequest = { showDefaultSmsSetup = false },
+            title = { Text("راه‌اندازی AHM SMS") },
+            text = {
+                Text("برای دریافت و مدیریت کامل پیامک‌ها، AHM SMS باید با تأیید خودت برنامه پیامک پیش‌فرض شود. اندروید صفحه تأیید رسمی خودش را نمایش می‌دهد.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDefaultSmsSetup = false
+                    onRequestDefaultSmsApp()
+                }) { Text("ادامه و انتخاب AHM SMS") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDefaultSmsSetup = false }) { Text("فعلاً نه") }
+            }
+        )
+    }
 
     selectedThreadAddress?.let { address ->
         ConversationDetailDialog(
@@ -306,7 +456,11 @@ fun InboxScreen(
 }
 
 @Composable
-private fun ConversationRow(message: SmsMessageEntity, onClick: () -> Unit) {
+private fun ConversationRow(message: SmsMessageEntity, performanceProfile: AdaptivePerformanceProfile, contactsAllowed: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val contactName by produceState(initialValue = message.address, message.address, contactsAllowed) {
+        value = if (contactsAllowed) withContext(Dispatchers.IO) { ContactNameResolver.displayName(context, message.address) ?: message.address } else message.address
+    }
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -315,9 +469,9 @@ private fun ConversationRow(message: SmsMessageEntity, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(message.address, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(contactName, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text(message.body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                MessageInsights(message.body)
+                MessageInsights(message.body, performanceProfile.maxInlineHints)
             }
             Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.dateMillis)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
@@ -420,10 +574,11 @@ private fun ConversationDetailDialog(
 }
 
 @Composable
-private fun MessageInsights(body: String) {
+private fun MessageInsights(body: String, maxHints: Int) {
     val math = SmartMathEngine.solveFromText(body)
     val links = SmsLinkSafetyAnalyzer.inspectText(body)
-    if (math == null && links.isEmpty()) return
+    val actions = MessageActionExtractor.extract(body)
+    if (math == null && links.isEmpty() && actions.isEmpty()) return
     Column(Modifier.padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         math?.let {
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(9.dp)) {
@@ -437,6 +592,19 @@ private fun MessageInsights(body: String) {
                 Text(if (suspicious) "هشدار لینک: مشکوک" else "وضعیت لینک: تأییدنشده",
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     color = if (suspicious) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        actions.take(maxHints.coerceAtLeast(1)).forEach { action ->
+            val title = when (action.type) {
+                MessageActionType.TRACKING_CODE -> "کد پیگیری"
+                MessageActionType.PHONE_NUMBER -> "شماره تلفن"
+                MessageActionType.DATE -> "تاریخ"
+            }
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(9.dp)) {
+                Text("$title: ${action.value}",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
