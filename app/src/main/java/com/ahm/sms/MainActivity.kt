@@ -1,7 +1,6 @@
 package com.ahm.sms
 
 import android.Manifest
-import android.content.Context
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import android.content.pm.PackageManager
@@ -42,9 +41,13 @@ class MainActivity : ComponentActivity() {
     private val roleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         isDefaultSmsApp = SmsRole.isDefault(this)
         performanceProfile = AdaptivePerformanceEngine.evaluate(this)
+        if (isDefaultSmsApp) syncExistingSmsHistory()
     }
     private val notificationRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         notificationsAllowed = it
+    }
+    private val contactsRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsAllowed = granted
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,7 +58,11 @@ class MainActivity : ComponentActivity() {
         isDefaultSmsApp = SmsRole.isDefault(this)
         notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val dao = AhmSmsDatabase.getInstance(applicationContext).smsMessageDao()\n        smsDao = dao\n        contactsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        contactsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val dao = AhmSmsDatabase.getInstance(applicationContext).smsMessageDao()
+        smsDao = dao
+        smsDao = dao
+        contactsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
         setContent {
             AhmSmsTheme(mode = themeMode) {
@@ -64,7 +71,13 @@ class MainActivity : ComponentActivity() {
                         dao = dao,
                         isDefaultSmsApp = isDefaultSmsApp,
                         onRequestDefaultSmsApp = { SmsRole.requestIntent(this)?.let(roleRequest::launch) },
-                        notificationsAllowed = notificationsAllowed,\n                        contactsAllowed = contactsAllowed,\n                        onRequestContacts = { contactsRequest.launch(Manifest.permission.READ_CONTACTS) },\n                        historySyncStatus = historySyncStatus,
+                        notificationsAllowed = notificationsAllowed,
+                        contactsAllowed = contactsAllowed,
+                        onRequestContacts = { contactsRequest.launch(Manifest.permission.READ_CONTACTS) },
+                        historySyncStatus = historySyncStatus,
+                        contactsAllowed = contactsAllowed,
+                        onRequestContacts = { contactsRequest.launch(Manifest.permission.READ_CONTACTS) },
+                        historySyncStatus = historySyncStatus,
                         onRequestNotifications = {
                             if (Build.VERSION.SDK_INT >= 33) notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
                             else notificationsAllowed = true
@@ -82,7 +95,57 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun syncExistingSmsHistory() {\n        if (historySyncRunning || !::smsDao.isInitialized) return\n        historySyncRunning = true\n        lifecycleScope.launch {\n            try {\n                val prefs = getSharedPreferences("ahm_sms_preferences", MODE_PRIVATE)\n                val since = prefs.getLong("sms_provider_sync_date", 0L)\n                val report = SmsProviderSync.synchronize(contentResolver, smsDao, since)\n                if (report.newestDateMillis > since) prefs.edit().putLong("sms_provider_sync_date", report.newestDateMillis).apply()\n                historySyncStatus = if (since == 0L) {\n                    "بازیابی خودکار تاریخچه: ${report.imported} پیام اضافه شد، ${report.duplicates} تکراری."\n                } else if (report.imported > 0) {\n                    "تاریخچه پیام‌ها به‌روز شد: ${report.imported} پیام جدید."\n                } else null\n            } catch (_: SecurityException) {\n                historySyncStatus = "برای بازیابی خودکار تاریخچه، AHM SMS باید پیام‌رسان پیش‌فرض باشد."\n            } catch (_: Exception) {\n                historySyncStatus = "بازیابی تاریخچه کامل نشد؛ بعداً دوباره تلاش می‌کنیم."\n            } finally {\n                historySyncRunning = false\n            }\n        }\n    }\n\n    override fun onTrimMemory(level: Int) {
+    private fun syncExistingSmsHistory() {
+        if (historySyncRunning || !::smsDao.isInitialized) return
+        historySyncRunning = true
+        lifecycleScope.launch {
+            try {
+                val prefs = getSharedPreferences("ahm_sms_preferences", MODE_PRIVATE)
+                val since = prefs.getLong("sms_provider_sync_date", 0L)
+                val report = SmsProviderSync.synchronize(contentResolver, smsDao, since)
+                if (report.newestDateMillis > since) prefs.edit().putLong("sms_provider_sync_date", report.newestDateMillis).apply()
+                historySyncStatus = if (since == 0L) {
+                    "بازیابی خودکار تاریخچه: ${report.imported} پیام اضافه شد، ${report.duplicates} تکراری."
+                } else if (report.imported > 0) {
+                    "تاریخچه پیام‌ها به‌روز شد: ${report.imported} پیام جدید."
+                } else null
+            } catch (_: SecurityException) {
+                historySyncStatus = "برای بازیابی خودکار تاریخچه، AHM SMS باید پیام‌رسان پیش‌فرض باشد."
+            } catch (_: Exception) {
+                historySyncStatus = "بازیابی تاریخچه کامل نشد؛ بعداً دوباره تلاش می‌کنیم."
+            } finally {
+                historySyncRunning = false
+            }
+        }
+    }
+
+    private fun syncExistingSmsHistory() {
+        if (historySyncRunning || !::smsDao.isInitialized) return
+        historySyncRunning = true
+        lifecycleScope.launch {
+            try {
+                val prefs = getSharedPreferences("ahm_sms_preferences", MODE_PRIVATE)
+                val since = prefs.getLong("sms_provider_sync_date", 0L)
+                val report = SmsProviderSync.synchronize(contentResolver, smsDao, since)
+                if (report.newestDateMillis > since) {
+                    prefs.edit().putLong("sms_provider_sync_date", report.newestDateMillis).apply()
+                }
+                historySyncStatus = if (since == 0L) {
+                    "بازیابی خودکار تاریخچه: ${report.imported} پیام اضافه شد، ${report.duplicates} تکراری."
+                } else if (report.imported > 0) {
+                    "تاریخچه پیام‌ها به‌روز شد: ${report.imported} پیام جدید."
+                } else null
+            } catch (_: SecurityException) {
+                historySyncStatus = "برای بازیابی خودکار تاریخچه، AHM SMS باید پیام‌رسان پیش‌فرض باشد."
+            } catch (_: Exception) {
+                historySyncStatus = "بازیابی تاریخچه کامل نشد؛ بعداً دوباره تلاش می‌کنیم."
+            } finally {
+                historySyncRunning = false
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
             performanceProfile = AdaptivePerformanceEngine.evaluate(this, memoryPressure = true)
@@ -95,5 +158,7 @@ class MainActivity : ComponentActivity() {
         isDefaultSmsApp = SmsRole.isDefault(this)
         notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        contactsAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        if (isDefaultSmsApp) syncExistingSmsHistory()
     }
 }

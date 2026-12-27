@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +68,7 @@ import com.ahm.sms.messaging.SmsSender
 import com.ahm.sms.messaging.SmsSendResult
 import com.ahm.sms.messaging.SmsProviderWriter
 import com.ahm.sms.performance.AdaptivePerformanceProfile
+import com.ahm.sms.contacts.ContactNameResolver
 import android.provider.Telephony
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,6 +83,9 @@ fun InboxScreen(
     onRequestDefaultSmsApp: () -> Unit,
     notificationsAllowed: Boolean,
     onRequestNotifications: () -> Unit,
+    contactsAllowed: Boolean,
+    onRequestContacts: () -> Unit,
+    historySyncStatus: String?,
     themeMode: AppThemeMode,
     onThemeModeChange: (AppThemeMode) -> Unit,
     performanceProfile: AdaptivePerformanceProfile
@@ -232,11 +237,16 @@ fun InboxScreen(
                     }
                 }
             }
-            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }\n            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }
+            historySyncStatus?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.padding(vertical = 5.dp)) }
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { filePicker.launch(arrayOf("application/xml", "text/xml", "*/*")) },
                     shape = RoundedCornerShape(14.dp)) { Text("انتقال تاریخچه") }
                 if (!notificationsAllowed) {
                     Button(onClick = onRequestNotifications, shape = RoundedCornerShape(14.dp)) { Text("فعال‌سازی اعلان") }
+                }
+                if (!contactsAllowed) {
+                    Button(onClick = onRequestContacts, shape = RoundedCornerShape(14.dp)) { Text("اتصال مخاطبین") }
                 }
             }
             importStatus?.let { Text(it, color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 11.sp) }
@@ -415,7 +425,11 @@ fun InboxScreen(
 }
 
 @Composable
-private fun ConversationRow(message: SmsMessageEntity, performanceProfile: AdaptivePerformanceProfile, contactsAllowed: Boolean, onClick: () -> Unit) {\n    val context = LocalContext.current\n    val contactName by produceState(initialValue = message.address, message.address, contactsAllowed) {\n        value = if (contactsAllowed) withContext(Dispatchers.IO) { ContactNameResolver.displayName(context, message.address) ?: message.address } else message.address\n    }
+private fun ConversationRow(message: SmsMessageEntity, performanceProfile: AdaptivePerformanceProfile, contactsAllowed: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val contactName by produceState(initialValue = message.address, message.address, contactsAllowed) {
+        value = if (contactsAllowed) withContext(Dispatchers.IO) { ContactNameResolver.displayName(context, message.address) ?: message.address } else message.address
+    }
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp), shadowElevation = 1.dp) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
