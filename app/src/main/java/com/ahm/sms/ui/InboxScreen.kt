@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -123,35 +124,101 @@ fun InboxScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
             Spacer(Modifier.size(18.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            Box(
+                modifier = Modifier.fillMaxWidth()
+                    .background(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF182A58),
+                                Color(0xFF3157B7),
+                                Color(0xFF087E83)
+                            )
+                        ),
+                        shape = RoundedCornerShape(30.dp)
+                    )
             ) {
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("ahm sms", fontSize = 29.sp, fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text("پیام‌ها، هوشمندی و حریم خصوصی در یک جا",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-                            fontSize = 13.sp, modifier = Modifier.padding(top = 5.dp))
+                Column(Modifier.padding(22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "AHM SMS",
+                                fontSize = 27.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White
+                            )
+                            Text(
+                                "پیام‌رسانی، با تمرکز بر تجربه بهتر",
+                                color = Color.White.copy(alpha = 0.84f),
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 5.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                "ULTRA",
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp
+                            )
+                        }
                     }
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)) {
-                        Text("SMS", modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        listOf(
+                            "گفتگوها" to conversations.size.toString(),
+                            "خوانده‌نشده" to unreadConversationCount.toString(),
+                            "حالت نمایش" to themeMode.label
+                        ).forEach { (label, value) ->
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(17.dp),
+                                color = Color.White.copy(alpha = 0.13f)
+                            ) {
+                                Column(Modifier.padding(horizontal = 11.dp, vertical = 12.dp)) {
+                                    Text(
+                                        value,
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        label,
+                                        color = Color.White.copy(alpha = 0.78f),
+                                        fontSize = 10.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
             Text("ظاهر برنامه", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 15.dp, bottom = 7.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppThemeMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = themeMode == mode,
-                        onClick = { onThemeModeChange(mode) },
-                        label = { Text(mode.label) }
-                    )
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(
+                    Modifier.padding(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { onThemeModeChange(mode) },
+                            label = { Text(mode.label, fontWeight = FontWeight.SemiBold) }
+                        )
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
