@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       build_release:
-        description: Build a signed release APK (requires repository secrets)
+        description: Build a signed Release APK for com.ahm.sms.pro (requires repository secrets)
         required: true
         type: boolean
         default: false
@@ -38,7 +38,7 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ahm-sms-debug-apk
+          name: ahm-sms-pro-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -85,7 +85,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ahm-sms-myket-release-apk
+          name: ahm-sms-pro-myket-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30

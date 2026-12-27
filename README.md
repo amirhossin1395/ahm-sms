@@ -1,12 +1,18 @@
-# ahm sms
+# AHM SMS Pro
 
 A privacy-first native Android SMS client built with Kotlin and Jetpack Compose.
+
+## Package identity
+
+- Application ID: `com.ahm.sms.pro`
+- The Pro package ID is distinct from the original `com.ahm.sms`; both can be installed side by side.
+- This is a separate app identity, not an in-place update of the original app.
 
 ## Project status
 
 **Active development. Not yet ready for public release or Myket submission.**
 
-The current GitHub Actions pipeline has successfully run unit tests and produced a Debug APK. The project now also contains a protected workflow for producing a signed Release APK after the owner configures private signing secrets.
+The current GitHub Actions pipeline runs unit tests and produces a Debug APK. The project also contains a protected workflow for producing a signed Release APK after the owner configures private signing secrets.
 
 ## Implemented foundations
 
@@ -22,12 +28,11 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 - Local Smart Actions extraction for labeled tracking codes, phone numbers, and ISO dates, shown as reviewable hints in inbox previews.
 - Incoming-message notification channel and a user-triggered Android 13+ notification permission prompt.
 - Theme mode selection (light, dark, system).
-- Automatic on-device performance tier selection (Lite, Balanced, Full) based on Android low-RAM status, memory class and availability, CPU cores, free storage, battery saver, and memory-pressure callbacks.
+- Automatic on-device performance tier selection (Lite, Balanced, Full).
 - Optional contact permission and automatic local phone-number-to-contact-name resolution in the inbox.
-- Guided first-run default-SMS setup using Android's official system role confirmation; the app never changes the default handler silently.
-- Automatic, read-only import of existing Android SMS Provider history into Room after the user grants AHM SMS the default-SMS role. The import is batched, deduplicated, incremental on later launches, and stays entirely on-device.
-- A Myket rating shortcut that opens the native Myket comment route for `com.ahm.sms`, with a web listing fallback when the Myket app is unavailable.
-- Adaptive performance profiles are evaluated locally and never require cloud access; core SMS data and messaging are not removed when the app switches to a lighter profile.
+- Guided first-run default-SMS setup using Android's official system role confirmation.
+- Automatic, read-only import of existing Android SMS Provider history into Room after the user grants AHM SMS the default-SMS role.
+- A Myket rating shortcut targeting `com.ahm.sms.pro`, with a web listing fallback.
 - Persian and English product/engineering documentation under `docs/`.
 - GitHub Actions unit-test and Debug APK pipeline.
 - Release signing configuration that reads secrets from environment variables or Gradle properties.
@@ -40,9 +45,7 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 - Runtime permission and role edge-case testing on physical devices.
 - Dedicated conversation detail screen, sent/delivered status receivers, scheduled SMS, drafts, and resend.
 - Quick replies, spam reporting/blocklist UI, full multi-SIM picker, and richer contact picker/search.
-- Full encrypted backup/restore, migration from private app-specific backups or additional formats, and rollback after partial import. Existing shared Android SMS Provider history is imported automatically once the default-SMS role is granted.
-- Rich natural-language math; current assistant handles basic arithmetic only.
-- Link checks are local heuristics only. They do not query threat-intelligence feeds and cannot certify a link as safe.
+- Full encrypted backup/restore and migration from private app-specific backups or additional formats.
 - Accessibility review, full localization, and final UI polish.
 - Instrumentation/device tests and release acceptance testing.
 
@@ -50,7 +53,7 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 
 ### Debug
 
-GitHub Actions runs unit tests and `assembleDebug` on pushes and pull requests to `main`. The resulting artifact is named `ahm-sms-debug-apk`.
+GitHub Actions runs unit tests and `assembleDebug` on pushes and pull requests to `main`. The resulting artifact is named `ahm-sms-pro-debug-apk`.
 
 ### Signed Release
 
@@ -61,26 +64,13 @@ See [docs/MYKET-RELEASE.fa.md](docs/MYKET-RELEASE.fa.md). The signed release wor
 - `AHM_KEY_ALIAS`
 - `AHM_KEY_PASSWORD`
 
-Run **Actions → Android CI → Run workflow** and enable `build_release`. The resulting artifact is named `ahm-sms-myket-release-apk`.
+Run **Actions → Android CI → Run workflow** and enable `build_release`. The resulting artifact is named `ahm-sms-pro-myket-release-apk`.
 
-Never commit the keystore or its passwords. Keep a secure offline backup of the signing key; future updates must use the same signing identity.
+Never commit the keystore or its passwords. Keep a secure offline backup of the signing key; future updates for this package ID must use the same signing identity.
 
-## Message history migration
+## Privacy and platform
 
-The import flow accepts XML files compatible with the **SMS Backup & Restore** format. It previews parsed and skipped message counts before writing. Sender, message body, date, message type, read/seen flags, and service-center metadata are parsed.
-
-Android restricts writes to the shared SMS provider. Importing into the system message store requires ahm sms to hold the default-SMS role. The import components do not upload message content.
-
-## Technology
-
-- Kotlin, Android SDK, Jetpack Compose, Material 3
-- Room for local message history
-- DataStore and WorkManager dependencies prepared for subsequent modules
-- Gradle Kotlin DSL and KSP
-
-## Platform and privacy
-
-SMS capabilities depend on Android version, OEM implementation, carrier support, and the user's default-app selection. SMS and phone permissions are sensitive and must be requested only with a clear explanation. Message bodies, phone numbers, and verification codes should remain on-device by default.
+SMS and phone permissions are sensitive and must be requested only with a clear explanation. Message bodies, phone numbers, and verification codes should remain on-device by default. SMS capabilities depend on Android version, OEM implementation, carrier support, and the user's default-app selection.
 
 ## License
 

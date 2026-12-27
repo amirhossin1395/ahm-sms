@@ -6,11 +6,11 @@ import android.content.Intent
 import android.net.Uri
 
 /**
- * Opens AHM SMS's Myket review screen when the Myket app is installed.
+ * Opens AHM SMS Pro's Myket review screen when the Myket app is installed.
  * If the native review route is unavailable, opens the public listing page.
  */
 object MyketReviewLauncher {
-    const val APP_PACKAGE = "com.ahm.sms"
+    const val APP_PACKAGE = "com.ahm.sms.pro"
     const val MYKET_MARKET_PACKAGE = "ir.mservices.market"
     const val REVIEW_URI = "myket://comment?id=$APP_PACKAGE"
     const val LISTING_URI = "https://myket.ir/app/$APP_PACKAGE"
