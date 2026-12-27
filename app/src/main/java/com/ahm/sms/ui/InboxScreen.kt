@@ -66,6 +66,7 @@ import com.ahm.sms.security.LinkRisk
 import com.ahm.sms.messaging.SmsSender
 import com.ahm.sms.messaging.SmsSendResult
 import com.ahm.sms.messaging.SmsProviderWriter
+import com.ahm.sms.performance.AdaptivePerformanceProfile
 import android.provider.Telephony
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,7 +82,8 @@ fun InboxScreen(
     notificationsAllowed: Boolean,
     onRequestNotifications: () -> Unit,
     themeMode: AppThemeMode,
-    onThemeModeChange: (AppThemeMode) -> Unit
+    onThemeModeChange: (AppThemeMode) -> Unit,
+    performanceProfile: AdaptivePerformanceProfile
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf(InboxFilter.ALL) }
@@ -200,6 +202,13 @@ fun InboxScreen(
                             }
                         }
                     }
+                }
+            }
+            Surface(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("تنظیم خودکار عملکرد: ${performanceProfile.tier.label}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(performanceProfile.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
                 }
             }
             Text("ظاهر برنامه", color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -417,7 +426,7 @@ private fun ConversationRow(message: SmsMessageEntity, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(message.address, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text(message.body, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                MessageInsights(message.body)
+                MessageInsights(message.body, performanceProfile.maxInlineHints)
             }
             Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.dateMillis)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
         }
@@ -520,7 +529,7 @@ private fun ConversationDetailDialog(
 }
 
 @Composable
-private fun MessageInsights(body: String) {
+private fun MessageInsights(body: String, maxHints: Int) {
     val math = SmartMathEngine.solveFromText(body)
     val links = SmsLinkSafetyAnalyzer.inspectText(body)
     val actions = MessageActionExtractor.extract(body)
@@ -532,7 +541,7 @@ private fun MessageInsights(body: String) {
                     color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        links.take(2).forEach { link ->
+        links.take(maxHints.coerceAtLeast(1)).forEach { link ->
             val suspicious = link.risk == LinkRisk.SUSPICIOUS
             Surface(color = if (suspicious) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(9.dp)) {
                 Text(if (suspicious) "هشدار لینک: مشکوک" else "وضعیت لینک: تأییدنشده",
@@ -541,7 +550,7 @@ private fun MessageInsights(body: String) {
                     fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        actions.take(3).forEach { action ->
+        actions.take(maxHints.coerceAtLeast(1)).forEach { action ->
             val title = when (action.type) {
                 MessageActionType.TRACKING_CODE -> "کد پیگیری"
                 MessageActionType.PHONE_NUMBER -> "شماره تلفن"
