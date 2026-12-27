@@ -26,6 +26,7 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 - Optional contact permission and automatic local phone-number-to-contact-name resolution in the inbox.
 - Guided first-run default-SMS setup using Android's official system role confirmation; the app never changes the default handler silently.
 - Automatic, read-only import of existing Android SMS Provider history into Room after the user grants AHM SMS the default-SMS role. The import is batched, deduplicated, incremental on later launches, and stays entirely on-device.
+- A Myket rating shortcut that opens the native Myket comment route for `com.ahm.sms`, with a web listing fallback when the Myket app is unavailable.
 - Adaptive performance profiles are evaluated locally and never require cloud access; core SMS data and messaging are not removed when the app switches to a lighter profile.
 - Persian and English product/engineering documentation under `docs/`.
 - GitHub Actions unit-test and Debug APK pipeline.

@@ -56,7 +56,7 @@ object SmsProviderSync {
             val seenIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.SEEN)
 
             val batch = ArrayList<SmsMessageEntity>(200)
-            fun flush() {
+            suspend fun flush() {
                 if (batch.isEmpty()) return
                 val inserted = dao.insertAll(batch)
                 val count = inserted.count { it != -1L }

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.StarRate
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
@@ -69,6 +70,7 @@ import com.ahm.sms.messaging.SmsSendResult
 import com.ahm.sms.messaging.SmsProviderWriter
 import com.ahm.sms.performance.AdaptivePerformanceProfile
 import com.ahm.sms.contacts.ContactNameResolver
+import com.ahm.sms.store.MyketReviewLauncher
 import android.provider.Telephony
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -208,6 +210,16 @@ fun InboxScreen(
                             }
                         }
                     }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 3.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { MyketReviewLauncher.open(context) }) {
+                    Icon(Icons.Default.StarRate, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("امتیاز دادن به AHM SMS در مایکت")
                 }
             }
             Surface(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp)) {
