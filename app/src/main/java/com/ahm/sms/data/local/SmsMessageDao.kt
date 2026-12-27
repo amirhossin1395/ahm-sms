@@ -15,14 +15,17 @@ interface SmsMessageDao {
     @Query("SELECT * FROM sms_messages WHERE threadAddress = :address ORDER BY dateMillis ASC")
     fun observeThread(address: String): Flow<List<SmsMessageEntity>>
 
-    @Query("SELECT * FROM sms_messages WHERE body LIKE '%' || :query || '%' OR address LIKE '%' || :query || '%' ORDER BY dateMillis DESC")
+    @Query("SELECT * FROM sms_messages WHERE isArchived = 0 AND isSpam = 0 AND (body LIKE '%' || :query || '%' OR address LIKE '%' || :query || '%') ORDER BY dateMillis DESC")
     fun search(query: String): Flow<List<SmsMessageEntity>>
 
     @Query("SELECT * FROM sms_messages WHERE isArchived = 1 ORDER BY dateMillis DESC")
     fun observeArchived(): Flow<List<SmsMessageEntity>>
 
-    @Query("SELECT * FROM sms_messages WHERE isStarred = 1 ORDER BY dateMillis DESC")
+    @Query("SELECT * FROM sms_messages WHERE isStarred = 1 AND isArchived = 0 AND isSpam = 0 ORDER BY dateMillis DESC")
     fun observeStarred(): Flow<List<SmsMessageEntity>>
+
+    @Query("SELECT * FROM sms_messages WHERE isSpam = 1 ORDER BY dateMillis DESC")
+    fun observeSpam(): Flow<List<SmsMessageEntity>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(message: SmsMessageEntity): Long
