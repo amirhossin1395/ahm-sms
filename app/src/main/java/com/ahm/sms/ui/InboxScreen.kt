@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahm.sms.data.local.SmsMessageDao
 import com.ahm.sms.data.local.SmsMessageEntity
+import com.ahm.sms.data.local.InboxFilter
+import com.ahm.sms.data.local.filterConversations
 import com.ahm.sms.data.importer.SmsBackupXmlParser
 import com.ahm.sms.data.importer.SmsHistoryImporter
 import com.ahm.sms.data.importer.SmsImportReport
@@ -79,6 +81,7 @@ fun InboxScreen(
     onThemeModeChange: (AppThemeMode) -> Unit
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    var selectedFilter by rememberSaveable { mutableStateOf(InboxFilter.ALL) }
     var composerOpen by rememberSaveable { mutableStateOf(false) }
     var recipient by rememberSaveable { mutableStateOf("") }
     var draft by rememberSaveable { mutableStateOf("") }
@@ -98,9 +101,14 @@ fun InboxScreen(
     }
     val messages by (if (search.isBlank()) dao.observeInbox() else dao.search(search))
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val conversations = messages.groupBy { it.threadAddress }
-        .mapNotNull { (_, thread) -> thread.maxByOrNull { it.dateMillis } }
-        .sortedByDescending { it.dateMillis }
+    val conversations = remember(messages, selectedFilter) {
+        filterConversations(messages, selectedFilter)
+    }
+    val unreadConversationCount = remember(messages) {
+        messages.groupBy { it.threadAddress }.values.count { thread ->
+            thread.any { !it.read && it.type != Telephony.Sms.MESSAGE_TYPE_SENT }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -176,7 +184,30 @@ fun InboxScreen(
             Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("صندوق پیام‌ها", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.weight(1f))
+                Text("$unreadConversationCount خوانده‌نشده", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(
+                    InboxFilter.ALL to "همه",
+                    InboxFilter.UNREAD to "خوانده‌نشده",
+                    InboxFilter.STARRED to "ستاره‌دار",
+                    InboxFilter.SENT to "ارسالی"
+                ).forEach { (filter, label) ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(label, maxLines = 1) }
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${conversations.size} گفتگو", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                if (selectedFilter != InboxFilter.ALL || search.isNotBlank()) {
+                    TextButton(onClick = { selectedFilter = InboxFilter.ALL; search = "" }) {
+                        Text("پاک‌کردن فیلترها")
+                    }
+                }
             }
             if (conversations.isEmpty()) {
                 Surface(Modifier.fillMaxWidth().padding(top = 24.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
