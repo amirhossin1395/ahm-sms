@@ -33,7 +33,8 @@ object MessageActionExtractor {
         phone.findAll(text).forEach { match ->
             val value = match.value.trim()
             val digits = value.count(Char::isDigit)
-            if (digits in 8..15) {
+            val isDate = isoDate.matches(value)
+            if (digits in 8..15 && !isDate) {
                 result += MessageAction(MessageActionType.PHONE_NUMBER, value, "شماره تلفن")
             }
         }

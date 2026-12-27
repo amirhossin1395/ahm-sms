@@ -16,6 +16,7 @@ class MessageActionExtractorTest {
         val actions = MessageActionExtractor.extract("تماس: +989121234567 تاریخ 2026-12-27")
         assertTrue(actions.any { it.type == MessageActionType.PHONE_NUMBER })
         assertTrue(actions.any { it.type == MessageActionType.DATE && it.value == "2026-12-27" })
+        assertEquals(1, actions.count { it.type == MessageActionType.PHONE_NUMBER })
     }
 
     @Test fun ignoresUnlabeledRandomCodesAndEmptyText() {

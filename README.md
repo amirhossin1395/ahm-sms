@@ -19,6 +19,7 @@ The current GitHub Actions pipeline has successfully run unit tests and produced
 - Compose inbox connected to Room rather than demo conversations.
 - SMS composer with optional local arithmetic answer suggestions.
 - On-device URL inspection heuristics with explicit UNKNOWN / SUSPICIOUS outcomes.
+- Local Smart Actions extraction for labeled tracking codes, phone numbers, and ISO dates, shown as reviewable hints in inbox previews.
 - Incoming-message notification channel and a user-triggered Android 13+ notification permission prompt.
 - Theme mode selection (light, dark, system).
 - Persian and English product/engineering documentation under `docs/`.
