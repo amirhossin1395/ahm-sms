@@ -1,0 +1,91 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: Build a signed release APK (requires repository secrets)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ahm-sms-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  signed-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_release
+    runs-on: ubuntu-latest
+    env:
+      AHM_KEYSTORE_BASE64: ${{ secrets.AHM_KEYSTORE_BASE64 }}
+      AHM_KEYSTORE_PASSWORD: ${{ secrets.AHM_KEYSTORE_PASSWORD }}
+      AHM_KEY_ALIAS: ${{ secrets.AHM_KEY_ALIAS }}
+      AHM_KEY_PASSWORD: ${{ secrets.AHM_KEY_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Validate signing secrets and install keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in AHM_KEYSTORE_BASE64 AHM_KEYSTORE_PASSWORD AHM_KEY_ALIAS AHM_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          printf '%s' "$AHM_KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
+          chmod 600 app/release-keystore.jks
+      - name: Run release unit tests and build signed APK
+        env:
+          AHM_RELEASE_STORE_FILE: release-keystore.jks
+          AHM_RELEASE_STORE_PASSWORD: ${{ secrets.AHM_KEYSTORE_PASSWORD }}
+          AHM_RELEASE_KEY_ALIAS: ${{ secrets.AHM_KEY_ALIAS }}
+          AHM_RELEASE_KEY_PASSWORD: ${{ secrets.AHM_KEY_PASSWORD }}
+        run: gradle --no-daemon testDebugUnitTest assembleRelease
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ahm-sms-myket-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
