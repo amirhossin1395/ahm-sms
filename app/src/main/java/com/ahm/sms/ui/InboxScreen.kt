@@ -99,6 +99,7 @@ fun InboxScreen(
     var importReport by remember { mutableStateOf<SmsImportReport?>(null) }
     var importStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedThreadAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDefaultSmsSetup by rememberSaveable { mutableStateOf(!isDefaultSmsApp) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -316,6 +317,25 @@ fun InboxScreen(
         }
     }
 
+
+    if (showDefaultSmsSetup && !isDefaultSmsApp) {
+        AlertDialog(
+            onDismissRequest = { showDefaultSmsSetup = false },
+            title = { Text("راه‌اندازی AHM SMS") },
+            text = {
+                Text("برای دریافت و مدیریت کامل پیامک‌ها، AHM SMS باید با تأیید خودت برنامه پیامک پیش‌فرض شود. اندروید صفحه تأیید رسمی خودش را نمایش می‌دهد.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDefaultSmsSetup = false
+                    onRequestDefaultSmsApp()
+                }) { Text("ادامه و انتخاب AHM SMS") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDefaultSmsSetup = false }) { Text("فعلاً نه") }
+            }
+        )
+    }
 
     selectedThreadAddress?.let { address ->
         ConversationDetailDialog(
