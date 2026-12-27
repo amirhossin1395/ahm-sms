@@ -59,6 +59,8 @@ import com.ahm.sms.data.importer.SmsBackupXmlParser
 import com.ahm.sms.data.importer.SmsHistoryImporter
 import com.ahm.sms.data.importer.SmsImportReport
 import com.ahm.sms.intelligence.SmartMathEngine
+import com.ahm.sms.intelligence.MessageActionExtractor
+import com.ahm.sms.intelligence.MessageActionType
 import com.ahm.sms.security.SmsLinkSafetyAnalyzer
 import com.ahm.sms.security.LinkRisk
 import com.ahm.sms.messaging.SmsSender
@@ -521,7 +523,8 @@ private fun ConversationDetailDialog(
 private fun MessageInsights(body: String) {
     val math = SmartMathEngine.solveFromText(body)
     val links = SmsLinkSafetyAnalyzer.inspectText(body)
-    if (math == null && links.isEmpty()) return
+    val actions = MessageActionExtractor.extract(body)
+    if (math == null && links.isEmpty() && actions.isEmpty()) return
     Column(Modifier.padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         math?.let {
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(9.dp)) {
@@ -535,6 +538,19 @@ private fun MessageInsights(body: String) {
                 Text(if (suspicious) "هشدار لینک: مشکوک" else "وضعیت لینک: تأییدنشده",
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     color = if (suspicious) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+                    fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        actions.take(3).forEach { action ->
+            val title = when (action.type) {
+                MessageActionType.TRACKING_CODE -> "کد پیگیری"
+                MessageActionType.PHONE_NUMBER -> "شماره تلفن"
+                MessageActionType.DATE -> "تاریخ"
+            }
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(9.dp)) {
+                Text("$title: ${action.value}",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
