@@ -73,5 +73,10 @@ fun AhmSmsTheme(mode: AppThemeMode, content: @Composable () -> Unit) {
         AppThemeMode.DARK -> true
         AppThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    MaterialTheme(\n        colorScheme = if (dark) DarkPalette else LightPalette,\n        typography = AhmTypography,\n        shapes = AhmShapes,\n        content = content\n    )
+    MaterialTheme(
+        colorScheme = if (dark) DarkPalette else LightPalette,
+        typography = AhmTypography,
+        shapes = AhmShapes,
+        content = content
+    )
 }
