@@ -75,3 +75,7 @@ SMS and phone permissions are sensitive and must be requested only with a clear 
 ## License
 
 GNU Affero General Public License v3.0 only. See [LICENSE](LICENSE).
+
+
+## Automated APK build
+Every successful Android CI run executes unit tests, assembles `app-debug.apk`, and publishes it as the `ahm-sms-debug-apk` workflow artifact for 30 days.
